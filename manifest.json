@@ -1,0 +1,10 @@
+{
+  "name": "Min Reseplanerare",
+  "short_name": "Reseplan",
+  "description": "Personlig reseplanerare, färdhandlingar, packlista och EV-ruttstöd",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "sv"
+}
