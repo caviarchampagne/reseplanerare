@@ -231,6 +231,32 @@
 
   </main>
 
+  <!-- Delningsmodal för dator (Windows/Mac) -->
+  <div id="share-modal" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeShareModal()">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base text-slate-900">📤 Skicka resan till din iPhone/iPad</h3>
+        <button onclick="closeShareModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-1">✕</button>
+      </div>
+      <div id="share-status-box" class="bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs rounded-xl p-3 leading-relaxed">
+        ✅ <strong>Klickbar reselänk kopierad!</strong><br>
+        Öppna ditt mejl (t.ex. Outlook) och tryck <strong>Ctrl+V</strong> så klistras en färdig klickbar länk in direkt.
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Direktlänk (om du vill kopiera manuellt)</label>
+        <input id="share-url-input" type="text" readonly onclick="this.select()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-slate-50 text-slate-600" />
+      </div>
+      <div class="flex flex-wrap gap-2 pt-1">
+        <button onclick="copyCurrentShareUrl()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg">
+          📋 Kopiera igen
+        </button>
+        <a id="share-mailto-btn" href="#" class="flex-1 text-center bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold px-4 py-2.5 rounded-lg">
+          📧 Nytt mejl
+        </a>
+      </div>
+    </div>
+  </div>
+
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -245,6 +271,7 @@
 
     const STORAGE_KEY = 'resor_app_v2';
     let editingDocId = null;
+    let lastShareUrl = '';
 
     const defaultState = {
       settings: {
@@ -314,23 +341,75 @@
       }
     }
 
+    async function copyTripLink(url) {
+      const label = `🧳 Öppna resan: ${state.settings.from} → ${state.settings.to}`;
+      const htmlLink = `<a href="${url}">${esc(label)}</a>`;
+      try {
+        if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+          await navigator.clipboard.write([
+            new ClipboardItem({
+              'text/html': new Blob([htmlLink], { type: 'text/html' }),
+              'text/plain': new Blob([url], { type: 'text/plain' })
+            })
+          ]);
+          return true;
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(url);
+          return true;
+        }
+      } catch (e) {
+        try {
+          await navigator.clipboard.writeText(url);
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+      return false;
+    }
+
     async function shareTrip() {
       const url = window.location.origin + window.location.pathname + '#resa=' + encodeTripToHash(state);
+      lastShareUrl = url;
       const title = `Resa: ${state.settings.from} → ${state.settings.to}`;
-      if (navigator.share) {
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+                    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+      if (isIOS && navigator.share) {
         try {
-          await navigator.share({ title, text: 'Öppna länken i Reseplaneraren på din iPhone/iPad:', url });
+          await navigator.share({ title, url });
           return;
         } catch (e) {
           if (e.name === 'AbortError') return;
         }
       }
-      try {
-        await navigator.clipboard.writeText(url);
-        alert('Reselänk kopierad! Klistra in i SMS, Mail eller Anteckningar för att öppna på din andra enhet.');
-      } catch (e) {
-        prompt('Kopiera länken nedan:', url);
+
+      const copied = await copyTripLink(url);
+      const statusBox = document.getElementById('share-status-box');
+      if (copied) {
+        statusBox.className = 'bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs rounded-xl p-3 leading-relaxed';
+        statusBox.innerHTML = '✅ <strong>Klickbar reselänk kopierad!</strong><br>Öppna ditt mejl (t.ex. Outlook) och tryck <strong>Ctrl+V</strong> så klistras en färdig klickbar länk in direkt.';
+      } else {
+        statusBox.className = 'bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded-xl p-3 leading-relaxed';
+        statusBox.innerHTML = 'Markera och kopiera länken nedan, och klistra sedan in den i ditt mejl.';
       }
+
+      document.getElementById('share-url-input').value = url;
+      document.getElementById('share-mailto-btn').href = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent('Öppna min resa här:\n\n' + url)}`;
+      document.getElementById('share-modal').classList.remove('hidden');
+    }
+
+    async function copyCurrentShareUrl() {
+      const ok = await copyTripLink(lastShareUrl);
+      if (ok) {
+        const statusBox = document.getElementById('share-status-box');
+        statusBox.className = 'bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs rounded-xl p-3 leading-relaxed';
+        statusBox.innerHTML = '✅ <strong>Kopierad igen!</strong> Klistra in i ditt mejl med <strong>Ctrl+V</strong>.';
+      }
+    }
+
+    function closeShareModal() {
+      document.getElementById('share-modal').classList.add('hidden');
     }
 
     function loadState() {
