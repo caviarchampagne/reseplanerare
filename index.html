@@ -358,8 +358,16 @@
     }
 
     function resetToDefault() {
-      if (confirm('Vill du rensa och starta en ny resa?')) {
+      if (confirm('Vill du starta en ny resa?\n\nBokningar, rutt och avbockningar nollställs, men dina egna prylar i packlistan sparas.')) {
+        const savedCustomItems = Array.isArray(state.customItems) ? [...state.customItems] : [];
+        const homeCity = state.settings.from || 'Stockholm';
         state = structuredClone(defaultState);
+        state.settings.from = homeCity;
+        state.docs = [];
+        state.customItems = savedCustomItems;
+        document.querySelectorAll('#view-overview input[type="checkbox"]').forEach((cb) => {
+          cb.checked = false;
+        });
         saveState();
       }
     }
@@ -531,7 +539,7 @@
 
       if (state.customItems.length > 0) {
         categories.push({
-          title: '📝 Egna tillägg',
+          title: '📝 Egna tillägg (sparas mellan resor)',
           items: state.customItems.map((label, idx) => ({ id: 'custom_' + idx, label, isCustom: true, idx }))
         });
       }
@@ -560,7 +568,7 @@
                 <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="togglePackItem('${item.id}')" class="w-5 h-5 accent-blue-600 rounded shrink-0" />
                 <span class="text-sm ${isChecked ? 'line-through text-slate-400' : 'text-slate-800'}">${esc(item.label)}</span>
               </label>
-              ${item.isCustom ? `<button onclick="removeCustomItem(${item.idx})" class="text-sm text-rose-500 hover:text-rose-700 px-2 py-1">✕</button>` : ''}
+              ${item.isCustom ? `<button onclick="removeCustomItem(${item.idx})" class="text-sm text-rose-500 hover:text-rose-700 px-2 py-1" title="Ta bort permanent">✕</button>` : ''}
             </div>`;
         });
         html += `</div></div>`;
